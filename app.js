@@ -1408,6 +1408,134 @@
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
 
+  // 金額の入力: 入力欄の代わりに「196,099 円」の表示を出し、押すと下から自作のテンキーが開く
+  // 元の入力欄は隠して値の置き場に使う（決定したら input イベントを送るので、今までの処理はそのまま動く）
+  const valueProp = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const pad$ = document.createElement('div');
+  pad$.className = 'keypad-wrap';
+  pad$.hidden = true;
+  pad$.innerHTML = `<div class="keypad-backdrop"></div>
+    <div class="keypad" role="dialog" aria-label="金額の入力">
+      <div class="sheet-head"><h2 class="keypad-title"></h2><button type="button" class="sheet-close" data-k="cancel" aria-label="閉じる"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="keypad-display"><span class="keypad-yen">¥</span><span class="keypad-num"></span></div>
+      <div class="keypad-keys">
+        ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('')}
+        <button type="button" data-k="back" aria-label="1文字消す"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg></button>
+      </div>
+      <div class="keypad-actions">
+        <button type="button" data-k="clear" class="keypad-clear">クリア</button>
+        <button type="button" data-k="ok" class="keypad-ok">決定</button>
+      </div>
+    </div>`;
+  document.body.appendChild(pad$);
+  let padTarget = null;
+  let padValue = '';
+  let padFresh = true; // 開いて最初に押した数字は、前の値を置き換える
+  const padShow = () => {
+    const el = pad$.querySelector('.keypad-num');
+    el.textContent = padValue === '' ? '0' : comma(Number(padValue));
+    el.classList.toggle('empty', padValue === '');
+  };
+  const closePad = () => {
+    pad$.hidden = true;
+    padTarget = null;
+  };
+  const openPad = (input) => {
+    padTarget = input;
+    padValue = input.value === '' ? '' : String(Math.abs(num(input.value)));
+    padFresh = true;
+    // 見出し: ラベルの文字（固定費などは項目名も）
+    const label = input.closest('label');
+    const copy = label?.cloneNode(true);
+    copy?.querySelectorAll('.amount-field').forEach((x) => x.remove());
+    let title = copy ? copy.textContent.trim() : '金額';
+    const item = input.closest('.fixed')?.querySelector('input[type="text"]')?.value.trim();
+    if (item) title = `${item} ${title}`;
+    pad$.querySelector('.keypad-title').textContent = title;
+    const kind = input.closest('[class*="kind-"]');
+    pad$.querySelector('.keypad').className = `keypad ${kind ? [...kind.classList].find((c) => c.startsWith('kind-')) : 'kind-balance'}`;
+    padShow();
+    pad$.hidden = false;
+  };
+  const padKey = (k) => {
+    if (k === 'cancel') return closePad();
+    if (k === 'ok') {
+      const input = padTarget;
+      closePad();
+      if (input && input.value !== padValue) {
+        input.value = padValue;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+    if (k === 'clear') padValue = '';
+    else if (k === 'back') padValue = padValue.slice(0, -1);
+    else padValue = ((padFresh ? '' : padValue) + k).replace(/^0+/, '').slice(0, 10);
+    padFresh = false;
+    padShow();
+  };
+  pad$.addEventListener('click', (e) => {
+    if (e.target.classList.contains('keypad-backdrop')) return closePad();
+    const b = e.target.closest('[data-k]');
+    if (b) padKey(b.dataset.k);
+  });
+  // パソコンではキーボードでも打てる
+  document.addEventListener('keydown', (e) => {
+    if (pad$.hidden) return;
+    const map = { Backspace: 'back', Enter: 'ok', Escape: 'cancel', Delete: 'clear' };
+    const k = /^[0-9]$/.test(e.key) ? e.key : map[e.key];
+    if (!k) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    padKey(k);
+  }, true);
+
+  const enhanceAmount = (input) => {
+    if (input.dataset.pad) return;
+    input.dataset.pad = '1';
+    const field = document.createElement('button');
+    field.type = 'button';
+    field.className = 'amount-field';
+    const show = () => {
+      const v = valueProp.get.call(input);
+      field.classList.toggle('empty', v === '');
+      field.classList.toggle('neg', v !== '' && num(v) < 0);
+      field.innerHTML = '';
+      const n = document.createElement('span');
+      n.className = 'amount-num';
+      n.textContent = v === '' ? (input.placeholder || '未入力') : comma(num(v));
+      field.appendChild(n);
+      if (v !== '') {
+        const yen = document.createElement('span');
+        yen.className = 'amount-yen';
+        yen.textContent = '円';
+        field.appendChild(yen);
+      }
+    };
+    // プログラムから値を入れたときも表示を合わせる
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get() { return valueProp.get.call(this); },
+      set(v) { valueProp.set.call(this, v); show(); },
+    });
+    field.addEventListener('click', (e) => {
+      e.preventDefault();
+      openPad(input);
+    });
+    input.hidden = true;
+    input.tabIndex = -1;
+    input.before(field);
+    show();
+  };
+  const enhanceAll = (root) => {
+    if (root.matches?.('input[type="number"]')) enhanceAmount(root);
+    root.querySelectorAll?.('input[type="number"]').forEach(enhanceAmount);
+  };
+  new MutationObserver((list) => {
+    for (const m of list) m.addedNodes.forEach(enhanceAll);
+  }).observe(document.body, { childList: true, subtree: true });
+  enhanceAll(document.body);
+
   renderLabels();
   renderFixedCosts();
   renderInstallments();

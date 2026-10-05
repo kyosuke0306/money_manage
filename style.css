@@ -103,7 +103,7 @@ button { cursor: pointer; }
 .panel[class*="kind-"] { border-left: 5px solid var(--kind); }
 .panel[class*="kind-"] h2 { color: var(--kind); }
 .panel h2 small { font-size: .7rem; font-weight: 600; color: #fff; background: var(--kind); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
-.panel[class*="kind-"] input[type="number"] {
+.panel[class*="kind-"] :is(input[type="number"], .amount-field) {
   color: var(--kind);
   font-weight: 700;
   background: var(--kind-bg);
@@ -505,11 +505,11 @@ body.sheet-open { overflow: hidden; }
 .popup-sheet .fixed-list .fixed { background: var(--bg); }
 .popup-sheet .fixed-list .fixed input:not([type="checkbox"]):not([type="number"]), .popup-sheet .fixed-list .fixed select { background: var(--panel); }
 .popup-sheet .inst .inst-times { grid-column: 1 / -1; }
-.popup-sheet input[type="number"] { color: var(--minus); font-weight: 700; background: var(--expense-bg) !important; border-color: color-mix(in srgb, var(--minus) 35%, transparent); }
+.popup-sheet :is(input[type="number"], .amount-field) { color: var(--minus); font-weight: 700; background: var(--expense-bg) !important; border-color: color-mix(in srgb, var(--minus) 35%, transparent); }
 
 /* ===== 本当の貯金のカード（裏返すと入力） ===== */
 .sheet:not(.show) { display: none; }
-.sheet[class*="kind-"] input[type="number"] { color: var(--kind); font-weight: 700; background: var(--kind-bg); border-color: color-mix(in srgb, var(--kind) 35%, transparent); }
+.sheet[class*="kind-"] :is(input[type="number"], .amount-field) { color: var(--kind); font-weight: 700; background: var(--kind-bg); border-color: color-mix(in srgb, var(--kind) 35%, transparent); }
 .sheet h2 small { font-size: .7rem; font-weight: 600; color: #fff; background: var(--kind); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
 
 /* 裏返すカード: 表は普通に並べ、裏は表の上に重ねる。カードの高さは見えている面に合わせて JS で指定する */
@@ -617,3 +617,36 @@ body.sheet-open { overflow: hidden; }
 .wish-open { display: flex; align-items: center; gap: 3px; flex: none; font-size: .85rem; font-weight: 600; color: var(--primary); text-decoration: none; padding: 4px 2px; }
 .wish-open[hidden] { display: none; }
 .wish-open .icon { width: 16px; height: 16px; }
+
+/* 金額の入力（表示＋テンキー） */
+.amount-field { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 42px; color: var(--kind, var(--text)); background: var(--kind-bg, var(--bg)); border-color: color-mix(in srgb, var(--kind, var(--border)) 35%, transparent); }
+.amount-field .amount-num { font-size: 1.1rem; letter-spacing: .01em; }
+.amount-field .amount-yen { font-size: .75rem; opacity: .75; }
+.amount-field.empty .amount-num { font-size: .95rem; font-weight: 500; opacity: .5; }
+.amount-field.neg { color: var(--minus); }
+.amount-field:active { transform: scale(.98); }
+input[type="number"][hidden] { display: none; }
+.keypad-wrap[hidden] { display: none; }
+.keypad-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(10,15,30,.45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); animation: fade-in .2s; }
+@keyframes fade-in { from { opacity: 0; } }
+.keypad {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; margin: 0 auto; max-width: 560px;
+  background: var(--panel); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.2);
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+  animation: sheet-up .24s cubic-bezier(.2,.8,.2,1);
+}
+.keypad::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 8px; }
+.keypad .sheet-head { position: static; margin-bottom: 4px; }
+.keypad-title { font-size: .95rem; }
+.keypad-display { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; padding: 14px 16px; margin-bottom: 12px; border-radius: 14px; background: var(--kind-bg); color: var(--kind); font-variant-numeric: tabular-nums; overflow: hidden; }
+.keypad-yen { font-size: 1.3rem; font-weight: 700; opacity: .7; }
+.keypad-num { font-size: 2.4rem; font-weight: 800; letter-spacing: .01em; line-height: 1.1; }
+.keypad-num.empty { opacity: .35; }
+.keypad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keypad-keys button { height: 54px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 12px; background: var(--bg); color: var(--text); font-size: 1.45rem; font-weight: 600; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; transition: transform .08s, background .08s; }
+.keypad-keys button:active { transform: scale(.95); background: var(--border); }
+.keypad-keys .icon { width: 26px; height: 26px; }
+.keypad-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 10px; }
+.keypad-actions button { height: 50px; border-radius: 12px; font-weight: 700; }
+.keypad-clear { background: var(--bg); color: var(--muted); border: none; }
+.keypad-ok { background: var(--kind); color: #fff; border: none; font-size: 1.05rem; }
