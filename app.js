@@ -48,6 +48,9 @@
       installments: [{ id: 'transport-2026-09', month: '2026-09', name: '交通費', times: 3, amount: 39000 }],
       // サブスクの記録（すべてカードの引き落とし額に含まれているので計算には使わない）
       subscriptions: [],
+      // 欲しいもの（name, price）と、残しておきたい余裕の金額
+      wishes: [],
+      wishBuffer: '',
       migrations: ['nov-withdrawal', 'scholarship', 'installments'],
       statements: { current: null, history: {} }, // 財務諸表の記録（確定した月を残す）
     };
@@ -827,7 +830,94 @@
     renderCalendar(days);
     recordStatements(days);
     if (view === 'statements') renderStatements(days);
+    if (view === 'wish') renderWishStatus(days);
   }
+
+  // 欲しいもの: カレンダーの「使える」から余裕を残した分で、上から順に買える日を出す
+  function renderWishStatus(days) {
+    const buffer = num(state.wishBuffer);
+    const show = (id, n) => {
+      $(id).textContent = `${comma(n)}円`;
+      $(id).classList.toggle('neg', n < 0);
+    };
+    show('wishCanUse', days[0].canUse);
+    show('wishFree', days[0].canUse - buffer);
+    show('wishTotal', state.wishes.reduce((a, w) => a + num(w.price), 0));
+    const best = Math.max(...days.map((d) => d.canUse));
+    let sum = 0;
+    for (const w of state.wishes) {
+      const el = document.querySelector(`[data-wish="${w.id}"]`);
+      if (!el) continue;
+      sum += num(w.price);
+      const need = sum + buffer;
+      const d = days.find((x) => x.canUse >= need);
+      el.classList.toggle('ok', !!d && d === days[0]);
+      el.classList.toggle('ng', !d);
+      if (!num(w.price)) el.textContent = '';
+      else if (d === days[0]) el.textContent = `今すぐ買える（あと ${comma(d.canUse - need)}円 使える）`;
+      else if (d) el.textContent = `${md(d.date)}から買える（あと${Math.round((d.date - days[0].date) / 86400000)}日）`;
+      else el.textContent = `3ヶ月以内は難しい（${comma(need - best)}円 足りない）`;
+    }
+  }
+
+  function renderWishes() {
+    $('wishBuffer').value = state.wishBuffer;
+    const ul = $('wishList');
+    ul.innerHTML = '';
+    const changed = () => { save(); render(); };
+    state.wishes.forEach((it) => {
+      const li = document.createElement('li');
+      li.className = 'fixed wish';
+
+      const name = document.createElement('input');
+      name.type = 'text';
+      name.placeholder = '欲しいもの';
+      name.value = it.name;
+      name.oninput = () => { it.name = name.value; changed(); };
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>削除';
+      del.onclick = () => {
+        state.wishes = state.wishes.filter((x) => x !== it);
+        save();
+        renderWishes();
+        render();
+      };
+
+      const price = document.createElement('input');
+      price.type = 'number';
+      price.inputMode = 'numeric';
+      price.min = '0';
+      price.step = '1';
+      price.placeholder = '金額';
+      price.value = it.price;
+      price.oninput = () => { it.price = price.value; changed(); };
+      const priceLabel = document.createElement('label');
+      priceLabel.className = 'fc-amount';
+      priceLabel.append('金額（円）', price);
+
+      const status = document.createElement('div');
+      status.className = 'wish-status';
+      status.dataset.wish = it.id;
+
+      li.append(name, del, priceLabel, status);
+      ul.appendChild(li);
+    });
+  }
+
+  $('wishBuffer').addEventListener('input', () => {
+    state.wishBuffer = $('wishBuffer').value;
+    save();
+    render();
+  });
+  $('addWish').addEventListener('click', () => {
+    state.wishes.push({ id: Date.now().toString(36), name: '', price: '' });
+    save();
+    renderWishes();
+    render();
+  });
 
   // ハンバーガーメニューで画面を切り替える（メインはカレンダー・入力）
   const menu = $('menu');
@@ -847,6 +937,7 @@
       view = b.dataset.view;
       $('mainView').hidden = view !== 'main';
       $('statementsView').hidden = view !== 'statements';
+      $('wishView').hidden = view !== 'wish';
       for (const x of menu.querySelectorAll('button')) x.classList.toggle('active', x === b);
       toggleMenu(false);
       window.scrollTo(0, 0);
@@ -1123,6 +1214,7 @@
       renderFixedCosts();
       renderInstallments();
       renderSubscriptions();
+      renderWishes();
       render();
     },
     onChange: (fn) => changeListeners.push(fn),
@@ -1240,5 +1332,6 @@
   renderFixedCosts();
   renderInstallments();
   renderSubscriptions();
+  renderWishes();
   render();
 })();

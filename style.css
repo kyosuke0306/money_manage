@@ -590,3 +590,17 @@ body.sheet-open { overflow: hidden; }
 .sync.login { background: var(--primary); color: #fff; border-color: var(--primary); }
 @keyframes sync-spin { to { transform: rotate(360deg); } }
 .menu-button { align-self: center; }
+
+/* 欲しいもの */
+.wish-summary { display: grid; gap: 8px; }
+.wish-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.wish-label { font-size: .85rem; color: var(--muted); }
+.wish-stat b { font-size: 1.1rem; color: var(--use); font-variant-numeric: tabular-nums; }
+.wish-stat b.wish-main { font-size: 1.6rem; }
+.wish-stat b.neg { color: var(--minus); }
+.fixed .wish-status { grid-column: 1 / -1; font-size: .85rem; font-weight: 700; color: var(--use); }
+.fixed .wish-status:empty { display: none; }
+.fixed .wish-status.ok { color: var(--plus); }
+.fixed .wish-status.ng { color: var(--minus); }
+#wishView .note { font-size: .75rem; color: var(--muted); margin: 0 0 10px; }
+#wishView .note.mt { margin: 8px 0 0; }

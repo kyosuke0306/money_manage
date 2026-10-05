@@ -35,6 +35,10 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M8 16v-3.5M12 16V8M16 16v-5.5"/></svg>
         財務諸表
       </button>
+      <button type="button" data-view="wish">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>
+        欲しいもの
+      </button>
     </nav>
   </header>
 
@@ -179,6 +183,36 @@
       <h2>キャッシュフロー計算書（C/F）<small id="cfTitle"></small></h2>
       <p class="note">口座のお金の出入り。今月は今日からの分。確定した月の「その他」は、予定以外で残高が変わった分（変動費など）。</p>
       <div class="scroll"><table id="cfTable" class="cf"></table></div>
+    </section>
+  </main>
+
+  <main id="wishView" hidden>
+    <section class="panel wish-summary">
+      <div class="wish-stat">
+        <span class="wish-label">今日カードで使える額</span>
+        <b id="wishCanUse"></b>
+      </div>
+      <div class="wish-stat">
+        <span class="wish-label">余裕を残して使える額</span>
+        <b id="wishFree" class="wish-main"></b>
+      </div>
+      <div class="wish-stat">
+        <span class="wish-label">欲しいものの合計</span>
+        <b id="wishTotal"></b>
+      </div>
+    </section>
+
+    <section class="panel kind-balance">
+      <h2>欲しい余裕</h2>
+      <label>残しておきたい金額（円）<input type="number" id="wishBuffer" inputmode="numeric" min="0" step="1"></label>
+      <p class="note mt">カレンダーの「使える」から、この金額を残した分を使える額にします。</p>
+    </section>
+
+    <section class="panel kind-expense">
+      <h2>欲しいもの</h2>
+      <p class="note">上から順に買う前提で、余裕を残して買える日を出します（今月から3ヶ月の中で）。</p>
+      <ul id="wishList" class="fixed-list"></ul>
+      <button type="button" id="addWish" class="add">＋ 欲しいものを追加</button>
     </section>
   </main>
 
