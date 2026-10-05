@@ -48,7 +48,7 @@
       installments: [{ id: 'transport-2026-09', month: '2026-09', name: '交通費', times: 3, amount: 39000 }],
       // サブスクの記録（すべてカードの引き落とし額に含まれているので計算には使わない）
       subscriptions: [],
-      // 欲しいもの（name, price）と、残しておきたい余裕の金額
+      // 欲しいもの（name, price, image: 縮めた画像の data URL, link）と、残しておきたい余裕の金額
       wishes: [],
       wishBuffer: '',
       migrations: ['nov-withdrawal', 'scholarship', 'installments'],
@@ -860,6 +860,25 @@
     }
   }
 
+  // 画像を長い辺 320px の JPEG にする（データベースの1件の大きさの上限に収めるため）
+  function shrinkImage(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.75));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+      img.src = url;
+    });
+  }
+
   function renderWishes() {
     $('wishBuffer').value = state.wishBuffer;
     const ul = $('wishList');
@@ -898,11 +917,72 @@
       priceLabel.className = 'fc-amount';
       priceLabel.append('金額（円）', price);
 
+      // 画像（写真から選ぶ。データベースに入るよう小さく縮めて保存する）
+      const thumb = document.createElement('label');
+      thumb.className = 'wish-thumb';
+      thumb.setAttribute('aria-label', '画像を選ぶ');
+      const file = document.createElement('input');
+      file.type = 'file';
+      file.accept = 'image/*';
+      file.hidden = true;
+      file.onchange = async () => {
+        if (!file.files[0]) return;
+        try {
+          it.image = await shrinkImage(file.files[0]);
+          changed();
+          renderWishes();
+        } catch {
+          // 読めない画像は何もしない
+        }
+      };
+      if (it.image) {
+        const img = document.createElement('img');
+        img.src = it.image;
+        img.alt = '';
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'wish-thumb-rm';
+        rm.setAttribute('aria-label', '画像を外す');
+        rm.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        rm.onclick = (e) => {
+          e.preventDefault();
+          delete it.image;
+          changed();
+          renderWishes();
+        };
+        thumb.append(img, rm);
+      } else {
+        thumb.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/></svg><span>画像</span>';
+      }
+      thumb.appendChild(file);
+
+      // リンク
+      const linkRow = document.createElement('div');
+      linkRow.className = 'wish-link';
+      const link = document.createElement('input');
+      link.type = 'url';
+      link.inputMode = 'url';
+      link.placeholder = 'リンク（URL）';
+      link.value = it.link || '';
+      const open = document.createElement('a');
+      open.className = 'wish-open';
+      open.target = '_blank';
+      open.rel = 'noopener';
+      open.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>開く';
+      const setOpen = () => {
+        const url = /^https?:\/\//i.test(link.value.trim()) ? link.value.trim() : '';
+        open.hidden = !url;
+        open.href = url || '#';
+      };
+      link.oninput = () => { it.link = link.value.trim(); setOpen(); changed(); };
+      setOpen();
+      linkRow.append(link, open);
+
       const status = document.createElement('div');
       status.className = 'wish-status';
       status.dataset.wish = it.id;
 
-      li.append(name, del, priceLabel, status);
+      li.append(thumb, name, del, priceLabel, linkRow, status);
       ul.appendChild(li);
     });
   }
