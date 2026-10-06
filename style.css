@@ -604,12 +604,19 @@ body.sheet-open { overflow: hidden; }
 .fixed .wish-status.ng { color: var(--minus); }
 #wishView .note { font-size: .75rem; color: var(--muted); margin: 0 0 10px; }
 #wishView .note.mt { margin: 8px 0 0; }
-.fixed.wish { grid-template-columns: 72px 1fr auto; }
-.fixed.wish input[type="text"] { grid-column: 2 / 3; }
-.fixed.wish .fc-amount { grid-column: 2 / 4; }
-.wish-thumb { grid-row: 1 / 3; grid-column: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 72px; height: 72px; align-self: start; border: 1.5px dashed var(--border); border-radius: 10px; background: var(--bg); color: var(--muted); font-size: .7rem; cursor: pointer; overflow: hidden; }
-.wish-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.fixed.wish { grid-template-columns: 96px 1fr; align-items: stretch; }
+.fixed.wish input[type="text"] { grid-column: 2; grid-row: 1; }
+.fixed.wish .fc-amount { grid-column: 2; grid-row: 2; }
+.wish-thumb { grid-row: 1 / 3; grid-column: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 96px; border: 1.5px dashed var(--border); border-radius: 10px; background: var(--bg); color: var(--muted); font-size: .7rem; cursor: pointer; overflow: hidden; }
+.wish-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .wish-thumb:has(img) { border-style: solid; }
+.wish-rank { position: absolute; top: 4px; left: 4px; min-width: 22px; height: 22px; padding: 0 6px; display: flex; align-items: center; justify-content: center; border-radius: 11px; background: var(--primary); color: #fff; font-size: .75rem; font-weight: 800; }
+.wish-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+.wish-actions .wish-move { width: 40px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--panel); color: var(--text); }
+.wish-actions .wish-move:disabled { opacity: .3; }
+.wish-actions .wish-move .icon { width: 18px; height: 18px; }
+.fixed-list .fixed.wish .wish-actions .del { margin-left: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wish-thumb-rm { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; }
 .wish-thumb-rm .icon { width: 14px; height: 14px; }
 .wish-link { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; }
@@ -619,7 +626,7 @@ body.sheet-open { overflow: hidden; }
 .wish-open .icon { width: 16px; height: 16px; }
 
 /* 金額の入力（表示＋テンキー） */
-.amount-field { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 42px; color: var(--kind, var(--text)); background: var(--kind-bg, var(--bg)); border-color: color-mix(in srgb, var(--kind, var(--border)) 35%, transparent); }
+.amount-field { display: flex; align-items: baseline; justify-content: flex-start; gap: 3px; text-align: left; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 42px; color: var(--kind, var(--text)); background: var(--kind-bg, var(--bg)); border-color: color-mix(in srgb, var(--kind, var(--border)) 35%, transparent); }
 .amount-field .amount-num { font-size: 1.1rem; letter-spacing: .01em; }
 .amount-field .amount-yen { font-size: .75rem; opacity: .75; }
 .amount-field.empty .amount-num { font-size: .95rem; font-weight: 500; opacity: .5; }

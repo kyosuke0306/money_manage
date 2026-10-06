@@ -915,7 +915,10 @@
       price.oninput = () => { it.price = price.value; changed(); };
       const priceLabel = document.createElement('label');
       priceLabel.className = 'fc-amount';
-      priceLabel.append('金額（円）', price);
+      const priceText = document.createElement('span');
+      priceText.className = 'sr-only';
+      priceText.textContent = '金額（円）';
+      priceLabel.append(priceText, price);
 
       // 画像（写真から選ぶ。データベースに入るよう小さく縮めて保存する）
       const thumb = document.createElement('label');
@@ -982,7 +985,39 @@
       status.className = 'wish-status';
       status.dataset.wish = it.id;
 
-      li.append(thumb, name, del, priceLabel, linkRow, status);
+      // 優先順位（上ほど先に買う）。上下ボタンで入れ替える
+      const index = state.wishes.indexOf(it);
+      const rank = document.createElement('span');
+      rank.className = 'wish-rank';
+      rank.textContent = index + 1;
+      thumb.appendChild(rank);
+      const move = (delta) => {
+        const to = index + delta;
+        if (to < 0 || to >= state.wishes.length) return;
+        [state.wishes[index], state.wishes[to]] = [state.wishes[to], state.wishes[index]];
+        save();
+        renderWishes();
+        render();
+      };
+      const arrow = (delta, label, path) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'wish-move';
+        b.setAttribute('aria-label', label);
+        b.disabled = index + delta < 0 || index + delta >= state.wishes.length;
+        b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+        b.onclick = () => move(delta);
+        return b;
+      };
+      const actions = document.createElement('div');
+      actions.className = 'wish-actions';
+      actions.append(
+        arrow(-1, '優先順位を上げる', 'M12 19V5M6 11l6-6 6 6'),
+        arrow(1, '優先順位を下げる', 'M12 5v14M6 13l6 6 6-6'),
+        del,
+      );
+
+      li.append(thumb, name, priceLabel, linkRow, status, actions);
       ul.appendChild(li);
     });
   }
@@ -999,7 +1034,7 @@
     render();
   });
 
-  // ハンバーガーメニューで画面を切り替える（メインはカレンダー・入力）
+  // ハンバーガーメニューで画面を切り替える（メインはカレンダー）
   const menu = $('menu');
   const toggleMenu = (open) => {
     menu.hidden = !open;
