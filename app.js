@@ -879,6 +879,78 @@
     });
   }
 
+  // 欲しいものをドラッグで並べ替える（指を離した位置に入れる）
+  function dragWish(e, li, handle) {
+    if (e.button > 0) return;
+    e.preventDefault();
+    const items = [...$('wishList').children];
+    const from = items.indexOf(li);
+    const startScroll = window.scrollY;
+    const rects = items.map((x) => {
+      const r = x.getBoundingClientRect();
+      return { mid: r.top + startScroll + r.height / 2 };
+    });
+    const gap = li.offsetHeight + parseFloat(getComputedStyle(li).marginBottom);
+    const startY = e.clientY;
+    let lastY = e.clientY;
+    let to = from;
+    li.classList.add('dragging');
+    document.body.classList.add('wish-dragging');
+    handle.setPointerCapture(e.pointerId);
+    const update = () => {
+      const dy = lastY - startY + (window.scrollY - startScroll);
+      li.style.transform = `translateY(${dy}px)`;
+      const center = rects[from].mid + dy;
+      to = from;
+      rects.forEach((r, i) => {
+        if (i < from && center < r.mid) to = Math.min(to, i);
+        if (i > from && center > r.mid) to = Math.max(to, i);
+      });
+      items.forEach((x, i) => {
+        if (x === li) return;
+        let shift = 0;
+        if (from < to && i > from && i <= to) shift = -gap;
+        if (to < from && i >= to && i < from) shift = gap;
+        x.style.transform = shift ? `translateY(${shift}px)` : '';
+      });
+    };
+    // 画面の上下の端に近づけたら自動でスクロールする
+    let raf = requestAnimationFrame(function tick() {
+      const edge = 80;
+      const moved = Math.abs(lastY - startY) > 12;
+      const v = !moved ? 0 : lastY < edge ? -(edge - lastY) / 6 : lastY > window.innerHeight - edge ? (lastY - window.innerHeight + edge) / 6 : 0;
+      if (v) {
+        window.scrollBy(0, v);
+        update();
+      }
+      raf = requestAnimationFrame(tick);
+    });
+    const move = (ev) => {
+      lastY = ev.clientY;
+      update();
+    };
+    const end = () => {
+      cancelAnimationFrame(raf);
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      document.body.classList.remove('wish-dragging');
+      if (to === from) {
+        li.classList.remove('dragging');
+        items.forEach((x) => { x.style.transform = ''; });
+        return;
+      }
+      const [moved] = state.wishes.splice(from, 1);
+      state.wishes.splice(to, 0, moved);
+      save();
+      renderWishes();
+      render();
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
   function renderWishes() {
     $('wishBuffer').value = state.wishBuffer;
     const ul = $('wishList');
@@ -985,37 +1057,20 @@
       status.className = 'wish-status';
       status.dataset.wish = it.id;
 
-      // 優先順位（上ほど先に買う）。上下ボタンで入れ替える
-      const index = state.wishes.indexOf(it);
+      // 優先順位（上ほど先に買う）。つまみをドラッグして並べ替える
       const rank = document.createElement('span');
       rank.className = 'wish-rank';
-      rank.textContent = index + 1;
+      rank.textContent = state.wishes.indexOf(it) + 1;
       thumb.appendChild(rank);
-      const move = (delta) => {
-        const to = index + delta;
-        if (to < 0 || to >= state.wishes.length) return;
-        [state.wishes[index], state.wishes[to]] = [state.wishes[to], state.wishes[index]];
-        save();
-        renderWishes();
-        render();
-      };
-      const arrow = (delta, label, path) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'wish-move';
-        b.setAttribute('aria-label', label);
-        b.disabled = index + delta < 0 || index + delta >= state.wishes.length;
-        b.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-        b.onclick = () => move(delta);
-        return b;
-      };
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'wish-handle';
+      handle.setAttribute('aria-label', 'ドラッグして順番を変える');
+      handle.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.2"/></svg>並べ替え';
+      handle.addEventListener('pointerdown', (e) => dragWish(e, li, handle));
       const actions = document.createElement('div');
       actions.className = 'wish-actions';
-      actions.append(
-        arrow(-1, '優先順位を上げる', 'M12 19V5M6 11l6-6 6 6'),
-        arrow(1, '優先順位を下げる', 'M12 5v14M6 13l6 6 6-6'),
-        del,
-      );
+      actions.append(handle, del);
 
       li.append(thumb, name, priceLabel, linkRow, status, actions);
       ul.appendChild(li);
