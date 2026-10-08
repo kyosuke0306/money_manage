@@ -26,32 +26,31 @@
   let viewMonth = 0; // 0 = 今月、-1 = 前の月
   let instMonth = monthKey(new Date()); // 分割払いの記録のポップアップで表示する月（カレンダーで見ている月）
 
+  // 初めて開いた人のデフォルト（ログインすると、その人の Google アカウントごとにデータベースに保存される）
   function defaults() {
     return {
-      accounts: { yucho: '', mufg: 222823 },
-      balanceDate: '2026-09-25', // 今の残高を入力した日。この日より後の給料・引き落とし・固定費を反映する
-      payday: 31,
-      salary: 240000,
+      accounts: { yucho: '', mufg: '' },
+      balanceDate: dateStr(today()), // 今の残高を入力した日。この日より後の給料・引き落とし・固定費を反映する
+      payday: 25,
+      salary: '',
       salaryAccount: 'mufg',
       closingDay: 31,
       withdrawDay: 27,
       confirmDay: 12, // クレジットの支払い金額が確定する日（これより後は分割にできない）
       cardAccount: 'mufg',
-      withdrawals: { '2026-09': 220258, '2026-10': 196099, '2026-11': 68943 },
+      withdrawals: {},
       fixedCosts: [
-        { id: 'rent', name: '家賃', day: 31, amount: 35000, paid: [], account: 'mufg' },
-        { id: 'utility', name: '光熱費', day: 31, amount: 5000, paid: [], account: 'mufg' },
-        { id: 'transport', name: '交通費', day: 31, amount: 39000, paid: [], credit: true, account: 'mufg' },
-        { id: 'scholarship', name: '奨学金返済', day: 27, amount: 7500, paid: [], credit: false, account: 'yucho' },
+        { id: 'rent', name: '家賃', day: 27, amount: '', paid: [], credit: false, account: 'mufg' },
+        { id: 'utility', name: '光熱費', day: 27, amount: '', paid: [], credit: false, account: 'mufg' },
       ],
       // 分割払いの記録（計算には使わない。引き落とし額は分割後の金額を入力する）
-      installments: [{ id: 'transport-2026-09', month: '2026-09', name: '交通費', times: 3, amount: 39000 }],
+      installments: [],
       // サブスクの記録（すべてカードの引き落とし額に含まれているので計算には使わない）
       subscriptions: [],
       // 欲しいもの（name, price, image: 縮めた画像の data URL, link）と、残しておきたい余裕の金額
       wishes: [],
       wishBuffer: '',
-      migrations: ['nov-withdrawal', 'scholarship', 'installments'],
+      migrations: ['nov-withdrawal', 'scholarship', 'installments', 'prev-month-paid', 'scheduled'],
       statements: { current: null, history: {} }, // 財務諸表の記録（確定した月を残す）
     };
   }
@@ -77,7 +76,7 @@
     if (!data.balanceDate) data.balanceDate = dateStr(today());
     data.statements = { current: null, history: {}, ...stored.statements };
     // 残高を口座ごとに分けた。これまでの残高は三菱に入れ、奨学金はゆうちょから引く
-    if (!stored.accounts) data.accounts = { yucho: '', mufg: stored.balance ?? 222823 };
+    if (!stored.accounts) data.accounts = { yucho: '', mufg: stored.balance ?? '' };
     for (const fc of data.fixedCosts) {
       if (!fc.account) fc.account = fc.id === 'scholarship' ? 'yucho' : 'mufg';
     }
@@ -86,7 +85,7 @@
       data.migrations.push('nov-withdrawal');
     }
     if (!data.migrations.includes('installments')) {
-      if (!stored.installments) data.installments = defaults().installments;
+      if (!stored.installments) data.installments = [{ id: 'transport-2026-09', month: '2026-09', name: '交通費', times: 3, amount: 39000 }];
       data.migrations.push('installments');
     }
     if (!data.migrations.includes('scholarship')) {
@@ -103,6 +102,11 @@
         if (!fc.paid.includes(prev)) fc.paid.push(prev);
       }
       data.migrations.push('prev-month-paid');
+    }
+    // 奨学金は引き落とし日が決まっているので、カレンダーの未払いに出さない
+    if (!data.migrations.includes('scheduled')) {
+      for (const fc of data.fixedCosts) if (fc.id === 'scholarship') fc.scheduled = true;
+      data.migrations.push('scheduled');
     }
     return data;
   }
@@ -357,9 +361,11 @@
     $('instMark').classList.toggle('on', inst.length > 0);
     $('instMark').innerHTML = `<span class="dot"></span>${inst.length ? `分割 ${inst.length}件` : '分割なし'}`;
     // その月の分の固定費（口座払い）を払ったか。払っていない分だけ名前を出す
-    const unpaid = state.fixedCosts.filter((fc) => !fc.credit && !fc.paid.includes(monthKey(first)));
+    // 引き落とし日が決まっているもの（奨学金など）は自動で払われるので出さない
+    const manual = state.fixedCosts.filter((fc) => !fc.credit && !fc.scheduled);
+    const unpaid = manual.filter((fc) => !fc.paid.includes(monthKey(first)));
     const paidMark = $('paidMark');
-    paidMark.hidden = !state.fixedCosts.some((fc) => !fc.credit);
+    paidMark.hidden = !manual.length;
     paidMark.classList.toggle('unpaid', unpaid.length > 0);
     paidMark.innerHTML = unpaid.length
       ? `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8h.01"/></svg><span class="paid-text">未払い ${unpaid.map((fc) => fc.name || '固定費').join('・')}</span>`
@@ -517,6 +523,7 @@
       creditCheck.onchange = () => {
         fc.credit = creditCheck.checked;
         accountLabel.hidden = fc.credit;
+        scheduled.hidden = fc.credit;
         save();
         render();
       };
@@ -539,7 +546,20 @@
 
       const checks = document.createElement('div');
       checks.className = 'checks';
-      checks.append(credit, prevPaid, paid);
+      // 引き落とし日が決まっているもの（奨学金など）は、カレンダーの未払いに出さない
+      const scheduled = document.createElement('label');
+      scheduled.className = 'paid';
+      const scheduledCheck = document.createElement('input');
+      scheduledCheck.type = 'checkbox';
+      scheduledCheck.checked = !!fc.scheduled;
+      scheduledCheck.onchange = () => {
+        fc.scheduled = scheduledCheck.checked;
+        save();
+        render();
+      };
+      scheduled.append(scheduledCheck, '引き落とし日が決まっている');
+      scheduled.hidden = !!fc.credit;
+      checks.append(credit, scheduled, prevPaid, paid);
 
       li.append(name, del, dayLabel, amountLabel, accountLabel, checks);
       ul.appendChild(li);
