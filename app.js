@@ -23,7 +23,7 @@
   // fixedCosts: [{ id, name, day, amount, paid: ['YYYY-MM', ...], credit }]
   //   paid は支払済みの月。credit = クレジットで払う（その月の締めの分として引き落とし日に引かれる）
   const state = load();
-  let viewMonth = 0; // 0 = 今月
+  let viewMonth = 0; // 0 = 今月、-1 = 前の月
   let instMonth = monthKey(new Date()); // 分割払いの記録のポップアップで表示する月（カレンダーで見ている月）
 
   function defaults() {
@@ -330,6 +330,21 @@
     return days;
   }
 
+  // 今日より前の日の予定（simulate と同じ表示）
+  function pastEvents(d) {
+    const events = [];
+    if (monthOn(withdrawOn, d)) events.push({ type: 'out', label: '引落' });
+    if (monthOn(paydayOn, d)) events.push({ type: 'in', label: '給料' });
+    const due = state.fixedCosts.filter((fc) => [-1, 0].some((i) => fixedDueOn(fc, d.getFullYear(), d.getMonth() + i).getTime() === d.getTime()));
+    const label = (list) => (list.length === 1 ? list[0].name || '固定費' : '固定費');
+    const cash = due.filter((fc) => !fc.credit);
+    const card = due.filter((fc) => fc.credit);
+    if (cash.length) events.push({ type: 'fix', label: label(cash) });
+    if (card.length) events.push({ type: 'card', label: `💳${label(card)}` });
+    if (hits(d, state.closingDay)) events.push({ type: 'close', label: '締日' });
+    return events;
+  }
+
   function renderCalendar(days) {
     const t = today();
     const first = new Date(t.getFullYear(), t.getMonth() + viewMonth, 1);
@@ -341,6 +356,14 @@
     instMonth = monthKey(first);
     $('instMark').classList.toggle('on', inst.length > 0);
     $('instMark').innerHTML = `<span class="dot"></span>${inst.length ? `分割 ${inst.length}件` : '分割なし'}`;
+    // その月の分の固定費（口座払い）を払ったか。払っていない分だけ名前を出す
+    const unpaid = state.fixedCosts.filter((fc) => !fc.credit && !fc.paid.includes(monthKey(first)));
+    const paidMark = $('paidMark');
+    paidMark.hidden = !state.fixedCosts.some((fc) => !fc.credit);
+    paidMark.classList.toggle('unpaid', unpaid.length > 0);
+    paidMark.innerHTML = unpaid.length
+      ? `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8h.01"/></svg><span class="paid-text">未払い ${unpaid.map((fc) => fc.name || '固定費').join('・')}</span>`
+      : '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg><span class="paid-text">固定費 支払済み</span>';
 
     const byTime = new Map(days.map((d, i) => [d.date.getTime(), i]));
 
@@ -364,8 +387,14 @@
 
       const i = byTime.get(date.getTime());
       if (i === undefined) {
-        // 今日より前の日
+        // 今日より前の日（残高は分からないので、給料・引き落とし・固定費などの予定だけ出す）
         cell.className = 'day past';
+        for (const e of pastEvents(date)) {
+          const ev = document.createElement('div');
+          ev.className = `ev ${e.type}`;
+          ev.textContent = e.label;
+          cell.appendChild(ev);
+        }
         cal.appendChild(cell);
         continue;
       }
@@ -1188,7 +1217,7 @@
   });
 
   const changeMonth = (delta) => {
-    const next = Math.min(MONTHS - 1, Math.max(0, viewMonth + delta));
+    const next = Math.min(MONTHS - 1, Math.max(-1, viewMonth + delta)); // 前の月（-1）も見られる
     if (next === viewMonth) return;
     viewMonth = next;
     render();
