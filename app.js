@@ -152,7 +152,7 @@
 
   const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
-  // 日本の祝日（振替休日・国民の休日・銀行の年末年始休業を含む）。春分・秋分は計算式（2099年まで）
+  // 日本の祝日（振替休日・国民の休日を含む）。春分・秋分は計算式（2099年まで）
   const holidayCache = {};
   function holidaysOf(year) {
     if (holidayCache[year]) return holidayCache[year];
@@ -181,11 +181,12 @@
       do d = addDays(d, 1); while (set.has(d.getTime()));
       set.add(d.getTime());
     }
-    // 銀行の休業日（12/31〜1/3）も振り込まれない
-    for (const [m, d] of [[0, 2], [0, 3], [11, 31]]) set.add(new Date(year, m, d).getTime());
     return (holidayCache[year] = set);
   }
   const isHoliday = (d) => holidaysOf(d.getFullYear()).has(d.getTime());
+  // 銀行の休業日（土日祝と 12/31〜1/3）は振り込まれない
+  const isBankHoliday = (d) => isWeekend(d) || isHoliday(d)
+    || (d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() <= 3);
 
   // その月の引き落としが実際にある日（土日なら次の平日）
   function withdrawOn(year, month) {
@@ -197,7 +198,7 @@
   // その月の給料が実際に入る日（土日祝なら前の平日）
   function paydayOn(year, month) {
     let d = dayIn(year, month, state.payday);
-    while (isWeekend(d) || isHoliday(d)) d = addDays(d, -1);
+    while (isBankHoliday(d)) d = addDays(d, -1);
     return d;
   }
 
@@ -412,7 +413,7 @@
     cal.innerHTML = '';
     for (const w of '日月火水木金土') {
       const h = document.createElement('div');
-      h.className = 'wd';
+      h.className = w === '土' ? 'wd sat' : w === '日' ? 'wd sun' : 'wd';
       h.textContent = w;
       cal.appendChild(h);
     }
@@ -422,7 +423,7 @@
     for (let date = new Date(first); date <= last; date = addDays(date, 1)) {
       const cell = document.createElement('div');
       const dateEl = document.createElement('div');
-      dateEl.className = 'date';
+      dateEl.className = date.getDay() === 0 || isHoliday(date) ? 'date sun' : date.getDay() === 6 ? 'date sat' : 'date';
       dateEl.textContent = date.getDate();
       cell.appendChild(dateEl);
 

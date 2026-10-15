@@ -138,6 +138,8 @@ button { cursor: pointer; }
 .day.high { background: var(--high-bg); }
 .day.today { outline: 2px solid var(--primary); outline-offset: -2px; }
 .day .date { font-size: .7rem; color: var(--muted); }
+.wd.sat, .day .date.sat { color: #2f6fd6; }
+.wd.sun, .day .date.sun { color: #d64545; }
 .day .amt, .day .use { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em; white-space: nowrap; line-height: 1.2; }
 .day .amt { font-size: .76rem; white-space: nowrap; }
 .day .use { font-size: .66rem; color: var(--use); }
