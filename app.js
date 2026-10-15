@@ -152,6 +152,41 @@
 
   const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
+  // 日本の祝日（振替休日・国民の休日・銀行の年末年始休業を含む）。春分・秋分は計算式（2099年まで）
+  const holidayCache = {};
+  function holidaysOf(year) {
+    if (holidayCache[year]) return holidayCache[year];
+    const nthMonday = (m, n) => {
+      const first = new Date(year, m, 1).getDay();
+      return 1 + ((8 - first) % 7) + (n - 1) * 7;
+    };
+    const k = year - 1980;
+    const base = [
+      [0, 1], [0, nthMonday(0, 2)], [1, 11], [1, 23],
+      [2, Math.floor(20.8431 + 0.242194 * k - Math.floor(k / 4))],
+      [3, 29], [4, 3], [4, 4], [4, 5], [6, nthMonday(6, 3)], [7, 11],
+      [8, nthMonday(8, 3)], [8, Math.floor(23.2488 + 0.242194 * k - Math.floor(k / 4))],
+      [9, nthMonday(9, 2)], [10, 3], [10, 23],
+    ].map(([m, d]) => new Date(year, m, d).getTime());
+    const set = new Set(base);
+    // 国民の休日: 祝日に挟まれた平日
+    for (const t of base) {
+      const mid = addDays(new Date(t), 1);
+      if (!set.has(mid.getTime()) && set.has(addDays(mid, 1).getTime()) && mid.getDay() !== 0) set.add(mid.getTime());
+    }
+    // 振替休日: 日曜の祝日の後の最初の祝日でない日
+    for (const t of base) {
+      let d = new Date(t);
+      if (d.getDay() !== 0) continue;
+      do d = addDays(d, 1); while (set.has(d.getTime()));
+      set.add(d.getTime());
+    }
+    // 銀行の休業日（12/31〜1/3）も振り込まれない
+    for (const [m, d] of [[0, 2], [0, 3], [11, 31]]) set.add(new Date(year, m, d).getTime());
+    return (holidayCache[year] = set);
+  }
+  const isHoliday = (d) => holidaysOf(d.getFullYear()).has(d.getTime());
+
   // その月の引き落としが実際にある日（土日なら次の平日）
   function withdrawOn(year, month) {
     let d = dayIn(year, month, state.withdrawDay);
@@ -159,10 +194,10 @@
     return d;
   }
 
-  // その月の給料が実際に入る日（土日なら前の平日）
+  // その月の給料が実際に入る日（土日祝なら前の平日）
   function paydayOn(year, month) {
     let d = dayIn(year, month, state.payday);
-    while (isWeekend(d)) d = addDays(d, -1);
+    while (isWeekend(d) || isHoliday(d)) d = addDays(d, -1);
     return d;
   }
 
