@@ -369,6 +369,8 @@ button.add { border-width: 1px; border-radius: 10px; font-size: .9rem; }
 .shortage[open] .chev { transform: rotate(180deg); }
 .shortage ul { padding: 0 16px 10px; }
 .shortage[hidden] { display: none; }
+/* 来月以降の分: まだ余裕があるので橙で控えめに */
+.shortage.later { --minus: #d9822b; border-color: color-mix(in srgb, #d9822b 30%, transparent); background: color-mix(in srgb, var(--low-bg) 35%, var(--panel)); }
 
 /* ===== 入力（タイル） ===== */
 .group-label { margin: 22px 4px 8px; font-size: .72rem; font-weight: 700; letter-spacing: .12em; color: var(--muted); }

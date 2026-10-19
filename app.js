@@ -609,11 +609,13 @@
     return c;
   }
 
-  // マイナスになるとき、いつ・何が・いくら足りなくて払えないか
+  // マイナスになるとき、いつ・何が・いくら足りなくて払えないか（今月中のものと来月以降のものに分ける）
   function renderShortage(days, transferDays) {
-    const box = $('shortage');
     const list = $('shortageList');
+    const laterList = $('shortageLaterList');
     list.innerHTML = '';
+    laterList.innerHTML = '';
+    const t = today();
     // 三菱からゆうちょへ送金した場合の支払い（日付・名前・口座で対応させる）
     const key = (d, p) => `${d.date.getTime()}|${p.name}|${p.account}`;
     const withTransfer = new Map();
@@ -667,11 +669,14 @@
             : `→ ${md(deadline)} に支払い金額が確定済みのため、分割にはできません`;
           li.appendChild(note);
         }
-        list.appendChild(li);
+        const thisMonth = d.date.getFullYear() === t.getFullYear() && d.date.getMonth() === t.getMonth();
+        (thisMonth ? list : laterList).appendChild(li);
       }
     }
-    box.hidden = !list.children.length;
+    $('shortage').hidden = !list.children.length;
     $('shortageCount').textContent = `${list.children.length}件`;
+    $('shortageLater').hidden = !laterList.children.length;
+    $('shortageLaterCount').textContent = `${laterList.children.length}件`;
   }
 
   // 表に1行追加する。cls: 'head' 見出し / 'sum' 合計 / 'sub' 内訳

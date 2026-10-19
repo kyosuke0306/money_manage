@@ -127,8 +127,13 @@
     </div>
 
     <details class="panel shortage" id="shortage" hidden>
-      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><span class="shortage-title">払えなくなる支払い</span><span class="shortage-count" id="shortageCount"></span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><span class="shortage-title">今月中に払えなくなる支払い</span><span class="shortage-count" id="shortageCount"></span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
       <ul id="shortageList"></ul>
+    </details>
+
+    <details class="panel shortage later" id="shortageLater" hidden>
+      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="shortage-title">来月以降に払えなくなる支払い</span><span class="shortage-count" id="shortageLaterCount"></span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <ul id="shortageLaterList"></ul>
     </details>
 
     <section class="panel cal-panel">
