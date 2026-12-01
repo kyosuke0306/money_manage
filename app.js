@@ -630,25 +630,33 @@
       }
     }
     for (const d of days) {
-      for (const p of d.pays) {
-        if (p.after >= 0) continue;
-        const short = Math.min(p.amt, -p.after);
+      // 同じ日・同じ口座の支払いはどれが先に引き落とされるか分からないので、
+      // その日の終わりに口座がマイナスなら、その口座のその日の支払いをまとめて払えない扱いにする
+      for (const account of Object.keys(ACCOUNTS)) {
+        const ps = d.pays.filter((p) => p.account === account);
+        if (!ps.length || !ps.some((p) => p.after < 0)) continue;
+        const last = ps[ps.length - 1];
+        const total = ps.reduce((sum, p) => sum + p.amt, 0);
+        const short = Math.min(total, -last.after);
         const li = document.createElement('li');
         const when = document.createElement('b');
         when.textContent = `${md(d.date)}（${'日月火水木金土'[d.date.getDay()]}）`;
         const what = document.createElement('span');
-        what.textContent = `${p.name} ${comma(p.amt)}円`;
+        what.textContent = ps.map((p) => `${p.name} ${comma(p.amt)}円`).join('・');
         const lack = document.createElement('span');
         lack.className = 'lack';
-        lack.textContent = `${ACCOUNTS[p.account]}の残高が` + (short === p.amt ? `足りず全額 ${comma(short)}円 払えない` : `${comma(short)}円 足りない`);
+        lack.textContent = `${ACCOUNTS[account]}の残高が` + (ps.length > 1 ? '合わせて' : '') +
+          (short === total ? `足りず全額 ${comma(short)}円 払えない` : `${comma(short)}円 足りない`);
         li.append(when, what, lack);
-        if (p.account === 'yucho') {
-          const tp = withTransfer.get(key(d, p));
+        if (account === 'yucho') {
+          const tps = ps.map((p) => withTransfer.get(key(d, p))).filter(Boolean);
+          const tp = tps[tps.length - 1];
+          const sent = tps.reduce((sum, x) => sum + x.sent, 0);
           const note = document.createElement('div');
           note.className = 'transfer';
           if (tp && tp.after >= 0) {
             const later = newMufgShort.filter((x) => x.date >= d.date);
-            note.textContent = `→ 三菱から ${comma(tp.sent)}円 送金すれば払えます` + (tp.sent > p.amt ? '（それまでの不足分を含む）' : '');
+            note.textContent = `→ 三菱から ${comma(sent)}円 送金すれば払えます` + (sent > total ? '（それまでの不足分を含む）' : '');
             if (later.length) {
               note.classList.add('warn');
               note.textContent += `。ただし送金すると ${later.map((x) => `${md(x.date)}の${x.p.name}`).join('、')} が三菱で足りなくなります`;
@@ -659,7 +667,7 @@
           }
           li.appendChild(note);
         }
-        if (p.card) {
+        if (ps.some((p) => p.card)) {
           // 支払い金額が確定する日までに分割にしないと払えない
           const deadline = confirmDateFor(d.date);
           const note = document.createElement('div');
