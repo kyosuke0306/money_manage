@@ -632,12 +632,15 @@
     for (const d of days) {
       // 同じ日・同じ口座の支払いはどれが先に引き落とされるか分からないので、
       // その日の終わりに口座がマイナスなら、その口座のその日の支払いをまとめて払えない扱いにする
-      for (const account of Object.keys(ACCOUNTS)) {
-        const ps = d.pays.filter((p) => p.account === account);
-        if (!ps.length || !ps.some((p) => p.after < 0)) continue;
+      // 合計の残高がマイナスになる日は、送金してもどれかが払えないので、その日の支払いをすべて払えない扱いにする
+      const groups = d.total < 0
+        ? (d.pays.length ? [{ account: null, ps: d.pays }] : [])
+        : Object.keys(ACCOUNTS).map((account) => ({ account, ps: d.pays.filter((p) => p.account === account) }))
+          .filter((g) => g.ps.some((p) => p.after < 0));
+      for (const { account, ps } of groups) {
         const last = ps[ps.length - 1];
         const total = ps.reduce((sum, p) => sum + p.amt, 0);
-        const short = Math.min(total, -last.after);
+        const short = Math.min(total, -(account ? last.after : d.total));
         const li = document.createElement('li');
         const when = document.createElement('b');
         when.textContent = `${md(d.date)}（${'日月火水木金土'[d.date.getDay()]}）`;
@@ -645,10 +648,17 @@
         what.textContent = ps.map((p) => `${p.name} ${comma(p.amt)}円`).join('・');
         const lack = document.createElement('span');
         lack.className = 'lack';
-        lack.textContent = `${ACCOUNTS[account]}の残高が` + (ps.length > 1 ? '合わせて' : '') +
+        lack.textContent = (account ? `${ACCOUNTS[account]}の残高が` : '合計の残高が') + (ps.length > 1 ? '合わせて' : '') +
           (short === total ? `足りず全額 ${comma(short)}円 払えない` : `${comma(short)}円 足りない`);
         li.append(when, what, lack);
-        if (account === 'yucho') {
+        if (!account) {
+          const note = document.createElement('div');
+          note.className = 'transfer warn';
+          note.textContent = ps.length > 1
+            ? '→ 口座の間で送金しても、どれかが払えません（合計の残高が足りないため）'
+            : '→ 口座の間で送金しても払えません（合計の残高が足りないため）';
+          li.appendChild(note);
+        } else if (account === 'yucho') {
           const tps = ps.map((p) => withTransfer.get(key(d, p))).filter(Boolean);
           const tp = tps[tps.length - 1];
           const sent = tps.reduce((sum, x) => sum + x.sent, 0);
