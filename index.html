@@ -180,9 +180,15 @@
         <table id="bsLiabilities"></table>
       </div>
       <div id="bsTrueBox" class="bs-true">
-        <p class="note mt">参考（B/Sの外）: 純資産から、次の給料日までの口座払いの固定費などを引き、期間中で一番少なくなる額。</p>
+        <p class="note mt">参考（B/Sの外）<small id="bsTrueDate"></small>: 純資産から、次の給料日までの口座払いの固定費などを引き、期間中で一番少なくなる額。</p>
         <table id="bsTrue"></table>
       </div>
+    </section>
+
+    <section class="panel statement">
+      <h2>本当の貯金の推移</h2>
+      <p class="note">確定した月は、その月に最後に計算した日（かっこ内の日付）の値。</p>
+      <div class="scroll"><table id="trueTrend" class="cf"></table></div>
     </section>
 
     <section class="panel statement">

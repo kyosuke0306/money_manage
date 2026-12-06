@@ -743,6 +743,15 @@
     salary: num(state.salary),
     costs: state.fixedCosts.map((fc) => ({ name: fc.name || '固定費', amount: num(fc.amount), credit: !!fc.credit })),
   });
+  // 参考（B/S の外）: 今日時点の純資産と本当の貯金
+  const refOf = (days) => {
+    const bs = bsOf(days[0]);
+    return {
+      date: bs.date,
+      equity: bs.total - bs.debts.reduce((a, [, amt]) => a + amt, 0),
+      trueSavings: days.trueSavings.amount,
+    };
+  };
   // その日の出入りの前の残高
   const before = (d) => d.total - d.flow.salary + d.flow.card + d.flow.fixed;
 
@@ -759,6 +768,7 @@
         st.history[c.key] = {
           bs: c.bs,
           pl: c.pl,
+          ref: c.ref, // その月に最後に計算した日の純資産と本当の貯金
           cf: {
             start: c.start, startDate: c.startDate, salary, card, fixed,
             other: c.bs.total - c.start - salary + card + fixed, end: c.bs.total,
@@ -778,6 +788,8 @@
     for (const d of month) c.days[pad(d.date.getDate())] = [d.flow.salary, d.flow.card, d.flow.fixed];
     c.bs = bsOf(month[month.length - 1]); // 月末時点（見込み）
     c.pl = plOf();
+    // 参考: 今日時点の純資産と本当の貯金（その月に最後に計算した日の値が確定として残る）
+    c.ref = refOf(days);
     st.current = c;
     if (JSON.stringify(st) !== prev) save(true);
   }
@@ -860,7 +872,42 @@
     return selected;
   }
 
+  // 参考（B/S の外）: 純資産と本当の貯金。B/S の本体には入れない
+  function renderRef(ref) {
+    $('bsTrueBox').hidden = !ref;
+    if (!ref) return;
+    $('bsTrueDate').textContent = ` ${md(parseDate(ref.date))} 時点`;
+    const table = $('bsTrue');
+    table.innerHTML = '';
+    addRow(table, ['純資産（B/S）', ref.equity]);
+    addRow(table, ['給料日までの差', ref.trueSavings - ref.equity], 'sub');
+    addRow(table, ['本当の貯金', ref.trueSavings], 'sum grand');
+  }
+
+  // 月ごとの本当の貯金の見比べ（確定した月と今）
+  function renderTrueTrend(days) {
+    const rows = Object.keys(state.statements.history).sort()
+      .filter((key) => state.statements.history[key].ref)
+      .map((key) => {
+        const [y, m] = key.split('-').map(Number);
+        return { label: `${y === today().getFullYear() ? '' : `${y}年`}${m}月`, ref: state.statements.history[key].ref };
+      });
+    rows.push({ label: '今', ref: refOf(days) });
+    const table = $('trueTrend');
+    table.innerHTML = '';
+    addRow(table, ['', '本当の貯金', '前月比'], 'head');
+    rows.forEach((r, i) => {
+      const prev = rows[i - 1];
+      addRow(table, [
+        `${r.label}（${md(parseDate(r.ref.date))}）`,
+        r.ref.trueSavings,
+        prev ? r.ref.trueSavings - prev.ref.trueSavings : '',
+      ], i === rows.length - 1 ? 'sum' : '');
+    });
+  }
+
   function renderStatements(days) {
+    renderTrueTrend(days);
     const selected = renderStatementMonths();
     if (selected !== 'now') {
       // 確定した過去の月
@@ -868,22 +915,13 @@
       const m = Number(selected.split('-')[1]);
       const from = parseDate(h.cf.startDate);
       renderBS(h.bs);
-      $('bsTrueBox').hidden = true;
+      renderRef(h.ref);
       renderPL(h.pl, `${m}月`);
       renderCF([{ label: `${m}月`, ...h.cf }], `${m}月（${md(from)}からの記録）`);
       return;
     }
-    const bs = bsOf(days[0]);
-    renderBS(bs);
-    // 参考: B/S の純資産と本当の貯金（B/S の本体には入れない）
-    const equity = bs.total - bs.debts.reduce((a, [, amt]) => a + amt, 0);
-    const trueSavings = days.trueSavings.amount;
-    const ref = $('bsTrue');
-    ref.innerHTML = '';
-    addRow(ref, ['純資産（B/S）', equity]);
-    addRow(ref, ['給料日までの差', trueSavings - equity], 'sub');
-    addRow(ref, ['本当の貯金', trueSavings], 'sum grand');
-    $('bsTrueBox').hidden = false;
+    renderBS(bsOf(days[0]));
+    renderRef(refOf(days));
     renderPL(plOf(), '1ヶ月あたり');
     // 月ごとの口座のお金の出入り
     const months = [];
