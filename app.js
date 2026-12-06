@@ -868,11 +868,22 @@
       const m = Number(selected.split('-')[1]);
       const from = parseDate(h.cf.startDate);
       renderBS(h.bs);
+      $('bsTrueBox').hidden = true;
       renderPL(h.pl, `${m}月`);
       renderCF([{ label: `${m}月`, ...h.cf }], `${m}月（${md(from)}からの記録）`);
       return;
     }
-    renderBS(bsOf(days[0]));
+    const bs = bsOf(days[0]);
+    renderBS(bs);
+    // 参考: B/S の純資産と本当の貯金（B/S の本体には入れない）
+    const equity = bs.total - bs.debts.reduce((a, [, amt]) => a + amt, 0);
+    const trueSavings = days.trueSavings.amount;
+    const ref = $('bsTrue');
+    ref.innerHTML = '';
+    addRow(ref, ['純資産（B/S）', equity]);
+    addRow(ref, ['給料日までの差', trueSavings - equity], 'sub');
+    addRow(ref, ['本当の貯金', trueSavings], 'sum grand');
+    $('bsTrueBox').hidden = false;
     renderPL(plOf(), '1ヶ月あたり');
     // 月ごとの口座のお金の出入り
     const months = [];

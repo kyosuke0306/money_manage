@@ -213,6 +213,7 @@ button.add { background: var(--primary); border-color: var(--primary); color: #f
 .statement tr.sum td { font-weight: 700; }
 .statement tr.grand td { border-top: 2px solid var(--text); border-bottom: none; }
 .bs { display: grid; gap: 12px; }
+.bs-true { margin-top: 12px; padding-top: 4px; border-top: 1px dashed var(--border); }
 .statement .scroll { overflow-x: auto; }
 .statement table.cf td:first-child { white-space: nowrap; }
 .statement .note.mt { margin: 8px 0 0; }
