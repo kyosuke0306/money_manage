@@ -251,11 +251,19 @@
     return d;
   }
 
+  // 口座から自動で引き落とされる固定費か
+  const isAutoDebit = (fc) => !!fc.scheduled && !fc.credit;
+
   // 固定費をその日に払う（カードなら使う）か。t = 残高を入力した日
   // 残高を入力した時点でその月の分が未払いのまま支払日を過ぎていたら、入力した日に払う扱いにする
   // 前の月の分が未払いのまま（家賃を月末に受け取って次の月に払うときなど）も、入力した日に払う扱いにする
   // 土日でずれて前の月の分がこの月に来ることもある
+  // 引き落とし日が決まっているもの（奨学金など）はカードの引き落としと同じで、支払済みのチェックを見ずに日付だけで決める
+  // （残高を入力した日までの分は、入力した残高に含まれている前提）
   function fixedCostDue(fc, d, t) {
+    if (isAutoDebit(fc)) {
+      return d > t && [-1, 0].some((i) => fixedDueOn(fc, d.getFullYear(), d.getMonth() + i).getTime() === d.getTime());
+    }
     for (const i of [-1, 0]) {
       if (fc.paid.includes(monthKey(new Date(d.getFullYear(), d.getMonth() + i, 1)))) continue;
       const due = fixedDueOn(fc, d.getFullYear(), d.getMonth() + i);
@@ -560,6 +568,7 @@
         fc.credit = creditCheck.checked;
         accountLabel.hidden = fc.credit;
         scheduled.hidden = fc.credit;
+        prevPaid.hidden = paid.hidden = isAutoDebit(fc);
         save();
         render();
       };
@@ -590,11 +599,14 @@
       scheduledCheck.checked = !!fc.scheduled;
       scheduledCheck.onchange = () => {
         fc.scheduled = scheduledCheck.checked;
+        prevPaid.hidden = paid.hidden = isAutoDebit(fc);
         save();
         render();
       };
       scheduled.append(scheduledCheck, '引き落とし日が決まっている');
       scheduled.hidden = !!fc.credit;
+      // 自動で引き落とされるものは支払済みのチェックがいらない
+      prevPaid.hidden = paid.hidden = isAutoDebit(fc);
       checks.append(credit, scheduled, prevPaid, paid);
 
       li.append(name, del, dayLabel, amountLabel, accountLabel, checks);
