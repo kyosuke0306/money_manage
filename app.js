@@ -980,6 +980,10 @@
     // 支払いフォルダ: 次のカード引き落とし額＋口座から払う固定費（1ヶ月分）
     const accountFixed = state.fixedCosts.filter((fc) => !fc.credit).reduce((a, fc) => a + num(fc.amount), 0);
     $('paySum').textContent = `${comma(num(state.withdrawals[key]) + accountFixed)}円`;
+    // サブスクの合計（カードの引き落とし額に含まれるので、支払いの合計には足さない）
+    const subTotal = `${comma(state.subscriptions.reduce((a, it) => a + num(it.amount), 0))}円`;
+    $('subSum').textContent = `月 ${subTotal}`;
+    $('subTotal').textContent = subTotal;
     $('fixedSum').textContent = `月 ${comma(state.fixedCosts.reduce((a, fc) => a + num(fc.amount), 0))}円`;
   }
 

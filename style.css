@@ -674,3 +674,8 @@ input[type="number"][hidden] { display: none; }
 .keypad-actions button { height: 50px; border-radius: 12px; font-weight: 700; }
 .keypad-clear { background: var(--bg); color: var(--muted); border: none; }
 .keypad-ok { background: var(--kind); color: #fff; border: none; font-size: 1.05rem; }
+
+/* サブスクはカードの引き落とし額に含まれるので、クレジットの下の階層に見せる（線もクレジットから出す） */
+.tree-group > .acc.tree-sub { margin-left: 44px !important; }
+.tree-group > .acc.tree-sub::before, .tree-group > .acc.tree-sub[open]::before { left: -14px; top: -8px; width: 12px; height: calc(50% + 8px); box-sizing: border-box; border-top: none; border-left: 2px solid color-mix(in srgb, var(--kind) 30%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--kind) 30%, transparent); border-bottom-left-radius: 8px; }
+.tree-sub > .total { margin-bottom: 12px; }
