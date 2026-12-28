@@ -32,7 +32,6 @@
       accounts: { yucho: '', mufg: '' },
       balanceDate: dateStr(today()), // 今の残高を入力した日。この日より後の給料・引き落とし・固定費を反映する
       payday: 25,
-      paydayDec: '', // 12月だけ給料日が違うときの日（空なら payday と同じ）
       salary: '',
       salaryAccount: 'mufg',
       closingDay: 31,
@@ -185,9 +184,9 @@
     return (holidayCache[year] = set);
   }
   const isHoliday = (d) => holidaysOf(d.getFullYear()).has(d.getTime());
-  // 銀行の休業日（土日祝と 12/31〜1/3）は振り込まれない
-  const isBankHoliday = (d) => isWeekend(d) || isHoliday(d)
-    || (d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() <= 3);
+  // 給料が振り込まれない日（土日祝と、会社の年末年始休み 12/29〜1/3）。月末払いの12月分は 12/28 に入る
+  const isNoSalaryDay = (d) => isWeekend(d) || isHoliday(d)
+    || (d.getMonth() === 11 && d.getDate() >= 29) || (d.getMonth() === 0 && d.getDate() <= 3);
 
   // その月の引き落としが実際にある日（土日なら次の平日）
   function withdrawOn(year, month) {
@@ -196,11 +195,10 @@
     return d;
   }
 
-  // その月の給料が実際に入る日（土日祝・年末年始なら前の平日。12月は別の日にできる）
+  // その月の給料が実際に入る日（土日祝・年末年始なら前の平日）
   function paydayOn(year, month) {
-    const december = new Date(year, month, 1).getMonth() === 11; // month は範囲外（-1 や 12 以上）でも来る
-    let d = dayIn(year, month, (december && state.paydayDec) || state.payday);
-    while (isBankHoliday(d)) d = addDays(d, -1);
+    let d = dayIn(year, month, state.payday);
+    while (isNoSalaryDay(d)) d = addDays(d, -1);
     return d;
   }
 
@@ -1307,7 +1305,6 @@
     $('salaryAccount').value = state.salaryAccount;
     $('cardAccount').value = state.cardAccount;
     $('payday').value = state.payday;
-    $('paydayDec').value = state.paydayDec;
     $('closingDay').value = state.closingDay;
     $('withdrawDay').value = state.withdrawDay;
     $('confirmDay').value = state.confirmDay;
@@ -1317,8 +1314,6 @@
   accountOptions($('salaryAccount'), state.salaryAccount);
   accountOptions($('cardAccount'), state.cardAccount);
   dayOptions($('payday'), state.payday);
-  $('paydayDec').add(new Option('いつもと同じ', ''));
-  dayOptions($('paydayDec'), state.paydayDec);
   dayOptions($('closingDay'), state.closingDay);
   dayOptions($('withdrawDay'), state.withdrawDay);
   dayOptions($('confirmDay'), state.confirmDay);
@@ -1333,7 +1328,6 @@
   bind('confirmDay', 'change', (v) => { state.confirmDay = Number(v); renderLabels(); });
   bind('salary', 'input', (v) => { state.salary = v; });
   bind('payday', 'change', (v) => { state.payday = Number(v); });
-  bind('paydayDec', 'change', (v) => { state.paydayDec = v && Number(v); });
   bind('closingDay', 'change', (v) => { state.closingDay = Number(v); });
   bind('withdrawDay', 'change', (v) => { state.withdrawDay = Number(v); renderLabels(); });
   bind('nextAmount', 'input', (v) => { state.withdrawals[nextWithdrawDates()[0].key] = v; });
