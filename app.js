@@ -33,6 +33,7 @@
       balanceDate: dateStr(today()), // 今の残高を入力した日。この日より後の給料・引き落とし・固定費を反映する
       payday: 25,
       salary: '',
+      salaryByMonth: {}, // { 'YYYY-MM': 金額 } … 欠勤などでいつもと違う月だけの給料（空ならいつもの金額）
       salaryAccount: 'mufg',
       closingDay: 31,
       withdrawDay: 27,
@@ -202,6 +203,15 @@
     return d;
   }
 
+  // その月の分の給料の金額
+  const salaryOf = (key) => num((state.salaryByMonth[key] ?? '') === '' ? state.salary : state.salaryByMonth[key]);
+
+  // 今月と来月の 'YYYY-MM'（i = 0: 今月、1: 来月）と、その月の給料日
+  const salaryMonth = (i) => {
+    const t = today();
+    return { key: monthKey(new Date(t.getFullYear(), t.getMonth() + i, 1)), date: paydayOn(t.getFullYear(), t.getMonth() + i) };
+  };
+
   // t より後で最初に on（withdrawOn / paydayOn）の日が来る月の番号（t の月 = 0）
   function nextIndex(on, t) {
     for (let i = -1; ; i++) if (on(t.getFullYear(), t.getMonth() + i) > t) return i;
@@ -311,9 +321,10 @@
           events.push({ type: 'out', label: '引落' });
           period = 'low';
         }
-        if (monthOn(paydayOn, d)) {
-          move(state.salaryAccount, num(state.salary));
-          flow.salary = num(state.salary);
+        const salaryKey = monthOn(paydayOn, d);
+        if (salaryKey) {
+          flow.salary = salaryOf(salaryKey);
+          move(state.salaryAccount, flow.salary);
           events.push({ type: 'in', label: '給料' });
           period = 'high';
         }
@@ -496,6 +507,12 @@
     label('nextText', w1);
     label('afterText', w2);
     label('thirdText', w3);
+    // 今月・来月の給料（いつもと違うときだけ入力）
+    ['thisSalary', 'nextSalary'].forEach((id, i) => {
+      const { key, date } = salaryMonth(i);
+      $(`${id}Text`).textContent = `${['今月', '来月'][i]}（${md(date)}）の給料`;
+      $(id).value = state.salaryByMonth[key] ?? '';
+    });
     $('nextAmount').value = state.withdrawals[ws[0].key] ?? '';
     $('afterAmount').value = state.withdrawals[ws[1].key] ?? '';
     $('thirdAmount').value = state.withdrawals[ws[2].key] ?? '';
@@ -752,7 +769,7 @@
     date: dateStr(day.date), bal: { ...day.bal }, total: day.total, debts: debtsAt(day.date),
   });
   const plOf = () => ({
-    salary: num(state.salary),
+    salary: salaryOf(monthKey(today())),
     costs: state.fixedCosts.map((fc) => ({ name: fc.name || '固定費', amount: num(fc.amount), credit: !!fc.credit })),
   });
   // 参考（B/S の外）: 今日時点の純資産と本当の貯金
@@ -1339,7 +1356,12 @@
   bind('cardAccount', 'change', (v) => { state.cardAccount = v; });
   bind('confirmDay', 'change', (v) => { state.confirmDay = Number(v); renderLabels(); });
   bind('salary', 'input', (v) => { state.salary = v; });
-  bind('payday', 'change', (v) => { state.payday = Number(v); });
+  bind('payday', 'change', (v) => { state.payday = Number(v); renderLabels(); });
+  ['thisSalary', 'nextSalary'].forEach((id, i) => bind(id, 'input', (v) => {
+    const { key } = salaryMonth(i);
+    if (v === '') delete state.salaryByMonth[key];
+    else state.salaryByMonth[key] = v;
+  }));
   bind('closingDay', 'change', (v) => { state.closingDay = Number(v); });
   bind('withdrawDay', 'change', (v) => { state.withdrawDay = Number(v); renderLabels(); });
   bind('nextAmount', 'input', (v) => { state.withdrawals[nextWithdrawDates()[0].key] = v; });
@@ -1727,7 +1749,7 @@
     }
     if (k === 'clear') padValue = '';
     else if (k === 'back') padValue = padValue.slice(0, -1);
-    else padValue = ((padFresh ? '' : padValue) + k).replace(/^0+/, '').slice(0, 10);
+    else padValue = ((padFresh ? '' : padValue) + k).replace(/^0+(?=\d)/, '').slice(0, 10);
     padFresh = false;
     padShow();
   };

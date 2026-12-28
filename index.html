@@ -78,6 +78,11 @@
         <label>金額（円）<input type="number" id="salary" inputmode="numeric" min="0" step="1"></label>
       </div>
       <label class="mt">入金口座<select id="salaryAccount"></select></label>
+      <p class="salary-note">欠勤などで金額が変わる月だけ入力（空ならいつもの金額）</p>
+      <div class="row">
+        <label><span id="thisSalaryText"></span><input type="number" id="thisSalary" inputmode="numeric" min="0" step="1" placeholder="いつもと同じ"></label>
+        <label><span id="nextSalaryText"></span><input type="number" id="nextSalary" inputmode="numeric" min="0" step="1" placeholder="いつもと同じ"></label>
+      </div>
     </details>
 
     <div class="folder kind-expense" id="payFolder">
